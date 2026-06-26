@@ -1,0 +1,19 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "npm run build",
+  "installCommand": "npm install",
+  "functions": {
+    "app/api/orchestrator/rewrite-validate/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/orchestrator/humanize-again/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/export/business-plan-pptx/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/business-plan/hub/route.ts": {
+      "maxDuration": 30
+    }
+  }
+}

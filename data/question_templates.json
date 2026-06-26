@@ -1,0 +1,10 @@
+[
+  {
+    "inputType": "SPECIFIC_DOMAIN",
+    "question": "여기서 말하는 대상이나 분야를 더 구체적으로 적어주세요."
+  },
+  {
+    "inputType": "REAL_EXAMPLE",
+    "question": "실제 사례나 장면이 있나요?"
+  }
+]

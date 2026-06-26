@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: human-origin-writer-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: human_origin
+      POSTGRES_PASSWORD: human_origin_password
+      POSTGRES_DB: human_origin_writer
+    ports:
+      - "5433:5432"
+    volumes:
+      - human_origin_writer_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U human_origin -d human_origin_writer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  human_origin_writer_pgdata:

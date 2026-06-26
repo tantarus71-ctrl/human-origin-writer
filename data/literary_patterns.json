@@ -1,0 +1,37 @@
+[
+  {
+    "phrase": "외로움을 느꼈다",
+    "type": "DIRECT_EMOTION_DECLARATION",
+    "severity": 0.85
+  },
+  {
+    "phrase": "깊은 외로움",
+    "type": "DIRECT_EMOTION_DECLARATION",
+    "severity": 0.85
+  },
+  {
+    "phrase": "말로 표현할 수 없는",
+    "type": "CLICHE_EXPRESSION",
+    "severity": 0.75
+  },
+  {
+    "phrase": "아름다운 추억",
+    "type": "CLICHE_METAPHOR",
+    "severity": 0.7
+  },
+  {
+    "phrase": "마음 깊이",
+    "type": "CLICHE_EXPRESSION",
+    "severity": 0.72
+  },
+  {
+    "phrase": "별들이 속삭이는",
+    "type": "CLICHE_METAPHOR",
+    "severity": 0.7
+  },
+  {
+    "phrase": "찬란한 빛",
+    "type": "OVERLY_PRETTY_SENTENCE",
+    "severity": 0.68
+  }
+]

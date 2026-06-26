@@ -1,0 +1,362 @@
+import type { TransformMode } from "@/types/document";
+import type { GenreTechnique } from "./genreTechniqueTypes";
+
+const literaryGenres = [
+  "essay",
+  "prose",
+  "memoir",
+  "review",
+  "self_intro",
+  "brand_story",
+  "emotional_blog",
+  "speech",
+  "narration",
+  "diary",
+  "monologue",
+] as const;
+
+const officeGenres = [
+  "business_report",
+  "proposal",
+  "email",
+  "meeting_minutes",
+  "official_notice",
+  "plan",
+  "business_plan",
+  "rfp",
+  "customer_response",
+  "press_release",
+  "hr_document",
+  "sales_script",
+  "ir_document",
+  "operation_manual",
+  "assignment",
+  "presentation",
+  "marketing_copy",
+] as const;
+
+export const genreAliases: Record<string, string> = {
+  blog_post: "emotional_blog",
+  research_note: "assignment",
+  official_document: "official_notice",
+  official_letter: "official_notice",
+};
+
+const literaryRules: Record<string, Omit<GenreTechnique, "genreKey" | "transformMode" | "techniqueKey">> = {
+  essay: {
+    nameKo: "개인 경험과 생각의 변화",
+    category: "STRUCTURE",
+    description: "일반론을 개인 경험, 자기고백, 시간의 거리, 생각의 변화, 독자 공감으로 바꾼다.",
+    promptRule: "주장부터 말하지 말고 작은 장면이나 물건에서 시작한다. 그때의 감정과 지금의 해석을 분리하고, 생각이 어떻게 바뀌었는지 보여준 뒤 독자가 자기 경험을 떠올릴 수 있는 여운으로 끝낸다.",
+    examples: ["닫지 못한 노트북", "보내지 못한 메일", "그때는 몰랐지만 지금은 다르게 보이는 일", "독자에게 남는 조용한 문장"],
+    avoidRules: ["교훈형 결말", "과장된 자기 확신", "경험 없는 주장", "독자를 가르치는 문장"],
+    scoreWeights: {
+      personalExperience: 0.18,
+      scene: 0.14,
+      selfDisclosure: 0.14,
+      thoughtShift: 0.16,
+      readerResonance: 0.12,
+      clicheAvoidance: 0.1,
+      rhythm: 0.08,
+      endingResonance: 0.08,
+    },
+  },
+  prose: {
+    nameKo: "관찰과 사유의 산문",
+    category: "STYLE",
+    description: "사건보다 시선, 줄거리보다 사유, 설명보다 장면, 결론보다 여운을 우선한다.",
+    promptRule: "첫 문장은 가능하면 작은 장면이나 사물에서 시작하고, 감각 1~2개를 넣은 뒤 기억이나 생각으로 천천히 이동한다. 결론을 닫지 말고 사물, 침묵, 질문, 여백으로 끝낸다.",
+    examples: ["식탁 위 식은 컵", "창문에 남은 빛", "버리지 못한 물건", "생각이 천천히 번지는 문장"],
+    avoidRules: ["감정명사 반복", "교훈형 결말", "지나치게 예쁜 문장", "모든 의미를 설명하는 문장"],
+    scoreWeights: {
+      scene: 0.18,
+      sensory: 0.14,
+      reflectionDepth: 0.16,
+      emotionalSubtext: 0.14,
+      rhythm: 0.12,
+      silenceSpace: 0.1,
+      clicheAvoidance: 0.08,
+      endingResonance: 0.08,
+    },
+  },
+  memoir: {
+    nameKo: "기억 장면과 삶의 결",
+    category: "MEMORY",
+    description: "인생 요약을 구체 기억, 시대감, 관계의 흔적, 과거와 현재의 거리감으로 바꾼다.",
+    promptRule: "인생 전체를 설명하지 말고 한 시기와 한 장면에서 시작한다. 그때의 나와 지금의 나를 분리하고, 관계의 행동과 남은 물건을 통해 상처, 후회, 전환점, 삶의 결을 보여준다.",
+    examples: ["문간에 걸린 작업복", "오래된 사진", "그때는 몰랐지만 지금은 보이는 말", "아직 버리지 못한 물건"],
+    avoidRules: ["성공담 요약", "과도한 자기미화", "교훈형 인생 결론", "모든 기억을 확정적으로 말하기"],
+    scoreWeights: {
+      memoryScene: 0.18,
+      pastPresentDistance: 0.16,
+      specificity: 0.14,
+      relationshipTrace: 0.12,
+      vulnerability: 0.12,
+      reflectionDepth: 0.12,
+      clicheAvoidance: 0.08,
+      endingResonance: 0.08,
+    },
+  },
+  review: {
+    nameKo: "감상과 근거 분리",
+    category: "EVIDENCE",
+    description: "좋다/나쁘다를 구체 요소와 경험으로 설명한다.",
+    promptRule: "감상과 근거를 분리하고 작품, 제품, 장소의 구체 요소가 어떤 경험을 만들었는지 쓴다.",
+    examples: ["좋았던 이유", "불편했던 지점", "다시 선택할 조건"],
+    avoidRules: ["막연한 칭찬", "근거 없는 혹평"],
+    scoreWeights: { evidence: 0.4, balance: 0.3, specificity: 0.3 },
+  },
+  self_intro: {
+    nameKo: "사례 기반 자기소개",
+    category: "EXPERIENCE",
+    description: "성격 주장을 경험, 선택, 행동, 결과로 보여준다.",
+    promptRule: "추상 역량을 구체 사례로 바꾸고 과장된 자기PR 문장을 줄인다.",
+    examples: ["문제 상황", "내가 선택한 행동", "그 후 달라진 점"],
+    avoidRules: ["성실합니다 같은 단정", "검증 불가능한 장점 나열"],
+    scoreWeights: { evidence: 0.4, agency: 0.35, tone: 0.25 },
+  },
+  brand_story: {
+    nameKo: "고객 장면 중심 브랜드 스토리",
+    category: "BRAND",
+    description: "브랜드 가치보다 고객의 문제와 변화 장면을 먼저 보여준다.",
+    promptRule: "철학은 짧게, 사용자가 느낄 변화는 구체적으로 쓰고 슬로건식 문장을 피한다.",
+    examples: ["고객이 겪는 불편", "제품이 줄이는 마찰", "남는 감각"],
+    avoidRules: ["거창한 슬로건", "근거 없는 최고 표현"],
+    scoreWeights: { customerValue: 0.4, clarity: 0.3, tone: 0.3 },
+  },
+  emotional_blog: {
+    nameKo: "일상 감정 블로그",
+    category: "VOICE",
+    description: "친근하지만 과장되지 않은 일상 감정 흐름을 만든다.",
+    promptRule: "일상 장면, 작은 관찰, 개인적 감정을 자연스럽게 연결하고 감탄사와 클리셰를 줄인다.",
+    examples: ["퇴근길의 작은 장면", "문득 든 생각", "조용한 마무리"],
+    avoidRules: ["과한 감탄사", "상투적 위로"],
+    scoreWeights: { naturalness: 0.4, scene: 0.3, voice: 0.3 },
+  },
+  speech: {
+    nameKo: "말하기 리듬",
+    category: "ORALITY",
+    description: "청중에게 들리는 리듬과 메시지를 만든다.",
+    promptRule: "문장은 말하기 좋게 짧고 선명하게 구성하며 반복 구조와 점층을 절제해 사용한다.",
+    examples: ["짧은 핵심 문장", "반복되는 메시지", "청중을 향한 전환"],
+    avoidRules: ["긴 문어체 문장", "과장된 선동"],
+    scoreWeights: { clarity: 0.35, rhythm: 0.35, audienceFit: 0.3 },
+  },
+  narration: {
+    nameKo: "내레이션 호흡",
+    category: "ORALITY",
+    description: "들었을 때 자연스러운 장면 전환과 정보 전달을 만든다.",
+    promptRule: "장면 전환과 정보 전달을 부드럽게 연결하고 지나친 문어체를 피한다.",
+    examples: ["화면 전환 문장", "상황을 여는 문장", "정보를 짧게 잇는 문장"],
+    avoidRules: ["낭독하기 어려운 긴 문장", "설명 과밀"],
+    scoreWeights: { flow: 0.4, clarity: 0.3, rhythm: 0.3 },
+  },
+  diary: {
+    nameKo: "미완의 하루 기록",
+    category: "VOICE",
+    description: "완결된 주장보다 하루의 감각과 미완의 생각을 살린다.",
+    promptRule: "사소한 디테일, 망설임, 자기 대화를 포함하고 교훈형 결말을 피한다.",
+    examples: ["오늘의 작은 장면", "말하지 못한 생각", "덜 닫힌 마무리"],
+    avoidRules: ["정리된 주장문", "교훈형 결론"],
+    scoreWeights: { voice: 0.4, detail: 0.3, openness: 0.3 },
+  },
+  monologue: {
+    nameKo: "내면 독백",
+    category: "INTERIORITY",
+    description: "한 인물의 내면 흐름, 망설임, 반복, 숨은 감정을 유지한다.",
+    promptRule: "논리적 설명보다 연상과 망설임을 살리되 독백이 정리된 설명문처럼 보이지 않게 한다.",
+    examples: ["끊기는 생각", "되돌아오는 질문", "말하지 못한 문장"],
+    avoidRules: ["논문처럼 정리된 독백", "감정명사 나열"],
+    scoreWeights: { interiority: 0.45, rhythm: 0.3, subtext: 0.25 },
+  },
+};
+
+const officeRules: Record<string, Omit<GenreTechnique, "genreKey" | "transformMode" | "techniqueKey">> = {
+  business_report: {
+    nameKo: "보고서 구조화",
+    category: "BUSINESS_STRUCTURE",
+    description: "배경, 현황, 문제, 원인, 개선안, 기대효과로 정리한다.",
+    promptRule: "배경, 현황, 문제, 원인, 개선안, 기대효과가 드러나게 쓰고 추상어는 업무 결과로 바꾼다.",
+    examples: ["현황", "문제 원인", "개선안", "기대효과"],
+    avoidRules: ["근거 없는 효과", "일반론"],
+    scoreWeights: { clarity: 0.35, evidence: 0.35, execution: 0.3 },
+  },
+  proposal: {
+    nameKo: "제안 설득 구조",
+    category: "PERSUASION",
+    description: "상대 문제, 제안 내용, 실행 방식, 기대효과, 조건을 명확히 한다.",
+    promptRule: "상대가 겪는 문제를 먼저 좁히고 제안, 실행 방식, 기대효과, 조건을 순서대로 제시한다.",
+    examples: ["상대 문제", "제안 내용", "실행 조건"],
+    avoidRules: ["과장된 약속", "실행 없는 주장"],
+    scoreWeights: { customerValue: 0.4, feasibility: 0.3, clarity: 0.3 },
+  },
+  email: {
+    nameKo: "업무 이메일",
+    category: "COMMUNICATION",
+    description: "목적, 요청 사항, 마감, 다음 행동을 분명히 한다.",
+    promptRule: "목적을 첫 문장에 두고 요청 사항과 마감, 다음 행동을 한눈에 보이게 쓴다.",
+    examples: ["문의 목적", "요청 사항", "회신 기한"],
+    avoidRules: ["돌려 말하기", "모호한 요청"],
+    scoreWeights: { clarity: 0.45, actionability: 0.35, tone: 0.2 },
+  },
+  meeting_minutes: {
+    nameKo: "회의록 정리",
+    category: "RECORD",
+    description: "논의 내용, 결정 사항, 담당자, 기한, 후속 작업을 분리한다.",
+    promptRule: "논의와 결정을 섞지 말고 담당자, 기한, 후속 작업이 보이게 정리한다.",
+    examples: ["논의 내용", "결정 사항", "후속 작업"],
+    avoidRules: ["발언 요약만 나열", "담당자 누락"],
+    scoreWeights: { traceability: 0.4, actionability: 0.35, clarity: 0.25 },
+  },
+  official_notice: {
+    nameKo: "공문/공지 정확성",
+    category: "FORMAL",
+    description: "대상, 근거, 시행일, 요청 사항을 정확하게 쓴다.",
+    promptRule: "대상, 근거, 시행일, 요청 사항을 분리하고 불필요한 감정 표현을 줄인다.",
+    examples: ["대상", "시행일", "요청 사항"],
+    avoidRules: ["모호한 시행 조건", "불필요한 수식"],
+    scoreWeights: { precision: 0.45, formality: 0.3, clarity: 0.25 },
+  },
+  plan: {
+    nameKo: "기획서 실행 구조",
+    category: "PLANNING",
+    description: "목표, 범위, 일정, 담당, 산출물, 리스크를 정리한다.",
+    promptRule: "목표와 범위를 먼저 고정하고 일정, 담당, 산출물, 리스크가 실행 가능하게 보이게 한다.",
+    examples: ["목표", "범위", "일정", "리스크"],
+    avoidRules: ["아이디어 나열", "담당/기한 누락"],
+    scoreWeights: { feasibility: 0.4, structure: 0.3, risk: 0.3 },
+  },
+  business_plan: {
+    nameKo: "사업계획 구조",
+    category: "BUSINESS_MODEL",
+    description: "시장, 문제, 솔루션, 수익 구조, 실행 계획을 구체화한다.",
+    promptRule: "시장과 문제를 좁히고 솔루션, 수익 구조, 실행 계획을 검증 가능한 문장으로 쓴다.",
+    examples: ["시장 문제", "솔루션", "수익 구조"],
+    avoidRules: ["시장 과장", "근거 없는 성장 표현"],
+    scoreWeights: { marketFit: 0.35, feasibility: 0.35, evidence: 0.3 },
+  },
+  rfp: {
+    nameKo: "RFP 요구 명확화",
+    category: "REQUIREMENT",
+    description: "요구사항, 평가 기준, 제출 형식, 일정, 제약 조건을 명확히 한다.",
+    promptRule: "요구사항과 평가 기준을 분리하고 제출 형식, 일정, 제약 조건을 누락하지 않는다.",
+    examples: ["요구사항", "평가 기준", "제출 형식"],
+    avoidRules: ["해석 여지가 큰 표현", "제약 조건 누락"],
+    scoreWeights: { precision: 0.45, completeness: 0.35, fairness: 0.2 },
+  },
+  customer_response: {
+    nameKo: "고객 응대",
+    category: "CUSTOMER",
+    description: "고객 상황 인정, 원인 설명, 조치, 후속 안내 순서로 쓴다.",
+    promptRule: "고객의 상황을 먼저 인정하고 원인, 조치, 후속 안내를 책임 있게 쓴다.",
+    examples: ["상황 인정", "조치 내용", "후속 안내"],
+    avoidRules: ["책임 회피", "막연한 양해 요청"],
+    scoreWeights: { empathy: 0.35, clarity: 0.35, actionability: 0.3 },
+  },
+  press_release: {
+    nameKo: "보도자료",
+    category: "NEWS",
+    description: "핵심 뉴스, 배경, 인용, 의미, 문의 정보를 구조화한다.",
+    promptRule: "첫 문장에 뉴스 가치를 넣고 배경, 인용, 의미, 문의 정보를 과장 없이 정리한다.",
+    examples: ["핵심 뉴스", "배경", "의미"],
+    avoidRules: ["광고문 같은 표현", "근거 없는 최고 표현"],
+    scoreWeights: { newsValue: 0.35, credibility: 0.35, clarity: 0.3 },
+  },
+  hr_document: {
+    nameKo: "HR 기준 문서",
+    category: "POLICY",
+    description: "기준, 절차, 대상, 예외, 문의 경로를 분명히 한다.",
+    promptRule: "기준과 절차를 분리하고 대상, 예외, 문의 경로를 빠뜨리지 않는다.",
+    examples: ["적용 대상", "절차", "예외"],
+    avoidRules: ["해석이 갈리는 기준", "문의 경로 누락"],
+    scoreWeights: { fairness: 0.35, precision: 0.35, clarity: 0.3 },
+  },
+  sales_script: {
+    nameKo: "영업 스크립트",
+    category: "SALES",
+    description: "고객 문제, 질문, 제안, 반박 대응, 다음 행동을 포함한다.",
+    promptRule: "고객 문제를 확인하는 질문을 먼저 두고 제안, 반박 대응, 다음 행동으로 이어간다.",
+    examples: ["확인 질문", "제안 문장", "다음 행동"],
+    avoidRules: ["일방적 설득", "과장된 효과"],
+    scoreWeights: { customerFit: 0.4, persuasion: 0.3, nextStep: 0.3 },
+  },
+  ir_document: {
+    nameKo: "IR 균형 문서",
+    category: "INVESTOR",
+    description: "사업 현황, 성장 근거, 지표, 리스크, 계획을 균형 있게 쓴다.",
+    promptRule: "성장 가능성과 리스크를 함께 제시하고 지표가 없으면 숫자를 만들지 않는다.",
+    examples: ["사업 현황", "성장 근거", "리스크"],
+    avoidRules: ["근거 없는 전망", "리스크 은폐"],
+    scoreWeights: { credibility: 0.4, evidence: 0.35, balance: 0.25 },
+  },
+  operation_manual: {
+    nameKo: "운영 매뉴얼",
+    category: "PROCESS",
+    description: "절차, 체크리스트, 예외 상황, 주의 사항을 단계별로 쓴다.",
+    promptRule: "작업 순서, 체크리스트, 예외 상황, 주의 사항을 따라 하기 쉽게 단계화한다.",
+    examples: ["1단계", "확인 항목", "예외 처리"],
+    avoidRules: ["추상 지시", "순서 누락"],
+    scoreWeights: { actionability: 0.45, completeness: 0.3, clarity: 0.25 },
+  },
+  assignment: {
+    nameKo: "과제/분석문",
+    category: "ACADEMIC",
+    description: "주장, 근거, 사례, 분석, 결론을 학술적이되 자연스럽게 구성한다.",
+    promptRule: "주장과 근거를 분리하고 사례, 분석, 결론이 논리적으로 이어지게 쓴다.",
+    examples: ["주장", "근거", "사례", "분석"],
+    avoidRules: ["자료 없는 단정", "요약만 있는 결론"],
+    scoreWeights: { logic: 0.4, evidence: 0.35, clarity: 0.25 },
+  },
+  presentation: {
+    nameKo: "발표 흐름",
+    category: "PRESENTATION",
+    description: "슬라이드 흐름에 맞게 핵심 메시지, 근거, 전환 문장을 만든다.",
+    promptRule: "핵심 메시지를 짧게 두고 근거와 다음 슬라이드로 넘어가는 전환 문장을 함께 만든다.",
+    examples: ["핵심 메시지", "근거", "전환 문장"],
+    avoidRules: ["슬라이드에 긴 문단", "전환 없는 나열"],
+    scoreWeights: { clarity: 0.4, flow: 0.3, audienceFit: 0.3 },
+  },
+  marketing_copy: {
+    nameKo: "마케팅 문안",
+    category: "MARKETING",
+    description: "고객 문제, 가치 제안, 행동 유도 문장을 과장 없이 구성한다.",
+    promptRule: "감성적 수사보다 고객 상황, 해결되는 불편, 선택 이유, 다음 행동을 명확히 쓴다. 근거 없는 최고/완벽 표현은 쓰지 않는다.",
+    examples: ["고객 문제", "핵심 혜택", "선택 이유", "다음 행동"],
+    avoidRules: ["과장 광고", "근거 없는 1위 표현", "시적인 감정 묘사"],
+    scoreWeights: { customerValue: 0.35, clarity: 0.3, credibility: 0.2, actionability: 0.15 },
+  },
+};
+
+export const genreTechniques: GenreTechnique[] = [
+  ...literaryGenres.map((genreKey) => ({
+    genreKey,
+    transformMode: "LITERARY" as TransformMode,
+    techniqueKey: `${genreKey}_core`,
+    ...literaryRules[genreKey],
+  })),
+  ...officeGenres.map((genreKey) => ({
+    genreKey,
+    transformMode: "OFFICE" as TransformMode,
+    techniqueKey: `${genreKey}_core`,
+    ...officeRules[genreKey],
+  })),
+];
+
+export function normalizeGenreKey(documentType: string) {
+  return genreAliases[documentType] ?? documentType;
+}
+
+export function getLocalGenreTechniques(documentType: string, transformMode: TransformMode) {
+  const genreKey = normalizeGenreKey(documentType);
+  return genreTechniques.filter(
+    (technique) => technique.genreKey === genreKey && technique.transformMode === transformMode && technique.isActive !== false,
+  );
+}
+
+export function shouldUseGenericGenreTechniques(transformMode: TransformMode, documentType: string) {
+  const genreKey = normalizeGenreKey(documentType);
+  if (genreKey === "poetry" || genreKey === "fiction" || genreKey === "novel" || genreKey === "short_story") {
+    return false;
+  }
+  return getLocalGenreTechniques(genreKey, transformMode).length > 0;
+}

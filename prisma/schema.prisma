@@ -1,0 +1,1113 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Document {
+  id              String             @id @default(cuid())
+  userId          String?
+  title           String?
+  transformMode   String             @default("OFFICE")
+  originalText    String
+  finalText       String?
+  documentType    String
+  targetTone      String
+  documentAiScore Float?
+  humanScore      Float?
+  meaningScore    Float?
+  status          String             @default("ANALYZED")
+  sentences       Sentence[]
+  report          DocumentReport?
+  aiPatternStats  DashboardAiPatternStats?
+  literaryAnalyses LiteraryAnalysis[]
+  fictionAnalyses FictionAnalysis[]
+  literaryRewriteLogs LiteraryRewriteLog[]
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  @@index([status])
+  @@index([documentType])
+  @@index([transformMode])
+  @@map("documents")
+}
+
+model Sentence {
+  id                 String            @id @default(cuid())
+  documentId         String
+  paragraphIndex     Int
+  sentenceIndex      Int
+  originalText       String
+  rewrittenText      String?
+  aiPatternScore     Float?
+  editNecessityScore Float?
+  status             String            @default("REQUIRES_INPUT")
+  document           Document          @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  scores             SentenceScore?
+  patterns           DetectedPattern[]
+  problems           ProblemType[]
+  questions          Question[]
+  userInputs         UserInput[]
+  rewriteLogs        RewriteLog[]
+  patternDiagnostics SentencePatternDiagnostic[]
+  literaryAnalyses   LiteraryAnalysis[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([documentId])
+  @@index([status])
+  @@index([aiPatternScore])
+  @@map("sentences")
+}
+
+model SentenceScore {
+  id                      String   @id @default(cuid())
+  sentenceId              String   @unique
+  genericnessScore        Float    @default(0)
+  abstractionScore        Float    @default(0)
+  specificityDeficitScore Float    @default(0)
+  evidenceDeficitScore    Float    @default(0)
+  humanVoiceAbsenceScore  Float    @default(0)
+  formulaicEndingScore    Float    @default(0)
+  exampleDeficitScore     Float    @default(0)
+  connectorRepetitionScore Float   @default(0)
+  semanticThinnessScore   Float    @default(0)
+  redundancyScore         Float    @default(0)
+  overNeutralityScore     Float    @default(0)
+  toneMismatchScore       Float    @default(0)
+  sentence                Sentence @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  createdAt               DateTime @default(now())
+
+  @@map("sentence_scores")
+}
+
+model AiPatternLabel {
+  id               String          @id @default(cuid())
+  labelCode        String          @unique
+  labelNameKo      String
+  labelNameEn      String
+  level            String
+  category         String
+  description      String
+  detectionGoal    String
+  defaultWeight    Float
+  defaultThreshold Float
+  dashboardColor   String
+  isActive         Boolean         @default(true)
+  rules            AiPatternRule[]
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([level])
+  @@index([category])
+  @@index([isActive])
+  @@map("ai_pattern_labels")
+}
+
+model AiPatternRule {
+  id           String         @id @default(cuid())
+  labelCode    String
+  ruleType     String
+  patternText  String
+  severity     Float
+  matchMethod  String
+  language     String         @default("ko")
+  documentType String?
+  exampleBad   String?
+  exampleGood  String?
+  humanizeHint String?
+  isActive     Boolean        @default(true)
+  label        AiPatternLabel @relation(fields: [labelCode], references: [labelCode], onDelete: Cascade)
+  createdAt    DateTime       @default(now())
+
+  @@index([labelCode])
+  @@index([ruleType])
+  @@index([documentType])
+  @@index([isActive])
+  @@map("ai_pattern_rules")
+}
+
+model SentencePatternDiagnostic {
+  id                           String   @id @default(cuid())
+  sentenceId                   String
+  primaryLabel                 String
+  secondaryLabels              Json?
+  aiPatternScore               Float
+  editNecessityScore           Float
+  riskLevel                    String
+  diagnosisSummary             String
+  requiredInputTypes           Json?
+  recommendedRewriteStrategies Json?
+  dashboardFlags               Json?
+  sentence                     Sentence @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  createdAt                    DateTime @default(now())
+
+  @@index([sentenceId])
+  @@index([primaryLabel])
+  @@index([riskLevel])
+  @@map("sentence_pattern_diagnostics")
+}
+
+model DashboardAiPatternStats {
+  id                       String   @id @default(cuid())
+  documentId               String   @unique
+  totalSentences           Int
+  highRiskSentences        Int
+  criticalSentences        Int
+  topProblemLabels         Json?
+  labelDistribution        Json?
+  avgAiPatternScore        Float?
+  avgEditNecessityScore    Float?
+  autoGeneratedDensity     Float?
+  citationRequiredCount    Int      @default(0)
+  toneMismatchCount        Int      @default(0)
+  styleShiftCount          Int      @default(0)
+  document                 Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@index([avgAiPatternScore])
+  @@index([criticalSentences])
+  @@map("dashboard_ai_pattern_stats")
+}
+
+model DetectedPattern {
+  id          String   @id @default(cuid())
+  sentenceId  String
+  patternType String
+  matchedText String
+  severity    Float
+  startOffset Int?
+  endOffset   Int?
+  sentence    Sentence @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([sentenceId])
+  @@map("detected_patterns")
+}
+
+model ProblemType {
+  id          String   @id @default(cuid())
+  sentenceId  String
+  problemType String
+  severity    Float
+  reason      String?
+  sentence    Sentence @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([sentenceId])
+  @@map("problem_types")
+}
+
+model Question {
+  id           String      @id @default(cuid())
+  sentenceId   String
+  questionText String
+  inputType    String
+  isRequired   Boolean     @default(true)
+  sentence     Sentence    @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  userInputs   UserInput[]
+  createdAt    DateTime    @default(now())
+
+  @@index([sentenceId])
+  @@map("questions")
+}
+
+model UserInput {
+  id          String   @id @default(cuid())
+  sentenceId  String
+  questionId  String?
+  answerText  String
+  inputType   String
+  sentence    Sentence @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  question    Question? @relation(fields: [questionId], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([sentenceId])
+  @@map("user_inputs")
+}
+
+model RewriteLog {
+  id                       String   @id @default(cuid())
+  sentenceId                String
+  beforeText                String
+  afterText                 String
+  rewriteReason             String?
+  meaningScore              Float?
+  userInputReflectionScore  Float?
+  humanContributionScore    Float?
+  validationStatus          String
+  sentence                  Sentence @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  createdAt                 DateTime @default(now())
+
+  @@index([sentenceId])
+  @@map("rewrite_logs")
+}
+
+model DocumentReport {
+  id                    String   @id @default(cuid())
+  documentId             String   @unique
+  totalSentences         Int
+  highRiskSentences      Int
+  requiredInputCount     Int
+  completedInputCount    Int
+  autoGeneratedDensity   Float?
+  humanOriginCoverage    Float?
+  finalStatus            String
+  document               Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt              DateTime @default(now())
+
+  @@map("document_reports")
+}
+
+model LiteraryAnalysis {
+  id                       String   @id @default(cuid())
+  documentId               String
+  sentenceId               String?
+  genre                    String
+  sensoryScore             Float?
+  imageryScore             Float?
+  emotionalSubtextScore    Float?
+  rhythmScore              Float?
+  sceneScore               Float?
+  authorialVoiceScore      Float?
+  clicheScore              Float?
+  genreFitScore            Float?
+  literaryHumanScore       Float?
+  problemLabels            Json?
+  suggestedQuestions       Json?
+  document                 Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  sentence                 Sentence? @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  createdAt                DateTime @default(now())
+
+  @@index([documentId])
+  @@index([sentenceId])
+  @@map("literary_analysis")
+}
+
+model FictionAnalysis {
+  id                         String   @id @default(cuid())
+  documentId                 String
+  sceneIndex                 Int?
+  povType                    String?
+  characterDesireScore       Float?
+  conflictScore              Float?
+  dialogueNaturalnessScore   Float?
+  showDontTellScore          Float?
+  povConsistencyScore        Float?
+  sceneDensityScore          Float?
+  tensionScore               Float?
+  characterVoiceNotes        Json?
+  problems                   Json?
+  document                   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt                  DateTime @default(now())
+
+  @@index([documentId])
+  @@map("fiction_analysis")
+}
+
+model LiteraryRewriteLog {
+  id                         String   @id @default(cuid())
+  documentId                 String
+  originalText               String
+  rewrittenText              String
+  genre                      String
+  appliedOperations          Json?
+  literaryHumanScore         Float?
+  meaningPreservationScore   Float?
+  emotionalPreservationScore Float?
+  clicheRisk                 Float?
+  document                   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdAt                  DateTime @default(now())
+
+  @@index([documentId])
+  @@map("literary_rewrite_logs")
+}
+
+model DatasetRecord {
+  id                  String               @id @default(cuid())
+  datasetVersion      String
+  documentGroup       String
+  documentType        String
+  targetTone          String
+  originalAiText      String
+  language            String               @default("ko")
+  source              String?
+  metadata            Json?
+  approvedForTraining Boolean              @default(false)
+  split               DatasetSplit?
+  chunks              DatasetChunk[]
+  labels              DatasetLabel[]
+  questions           DatasetQuestion[]
+  userAnswers         DatasetUserAnswer[]
+  rewrites            DatasetRewrite[]
+  scores              DatasetScore?
+  validation          DatasetValidation?
+  failureCases        DatasetFailureCase[]
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@index([datasetVersion])
+  @@index([documentGroup])
+  @@index([documentType])
+  @@index([approvedForTraining])
+  @@map("dataset_records")
+}
+
+model DatasetImportBatch {
+  id              String               @id @default(cuid())
+  datasetVersion  String
+  sourceZipPath   String
+  manifestJson    Json?
+  totalExpected   Int                  @default(0)
+  totalImported   Int                  @default(0)
+  totalSkipped    Int                  @default(0)
+  totalFailed     Int                  @default(0)
+  status          String               @default("RUNNING")
+  startedAt       DateTime             @default(now())
+  finishedAt      DateTime?
+  errors          DatasetImportError[]
+
+  @@index([datasetVersion])
+  @@index([status])
+  @@map("dataset_import_batches")
+}
+
+model DatasetImportError {
+  id             String             @id @default(cuid())
+  batchId        String
+  sourceFile     String
+  sourceRecordId String?
+  errorType      String
+  errorMessage   String
+  rawRecord      Json?
+  diagnostics    Json?
+  batch          DatasetImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  createdAt      DateTime           @default(now())
+
+  @@index([batchId])
+  @@index([sourceFile])
+  @@index([errorType])
+  @@map("dataset_import_errors")
+}
+
+model DatasetChunk {
+  id        String        @id @default(cuid())
+  recordId  String
+  chunkType String
+  chunkText String
+  embedding Json?
+  metadata  Json?
+  record    DatasetRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@index([recordId])
+  @@index([chunkType])
+  @@map("dataset_chunks")
+}
+
+model DatasetLabel {
+  id        String        @id @default(cuid())
+  recordId  String
+  labelType String
+  labelGroup String
+  labelCode String
+  labelText String?
+  severity  Float?
+  metadata  Json?
+  record    DatasetRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@index([recordId])
+  @@index([labelType])
+  @@index([labelGroup])
+  @@index([labelCode])
+  @@map("dataset_labels")
+}
+
+model DatasetQuestion {
+  id            String              @id @default(cuid())
+  recordId      String
+  inputType     String
+  questionText  String
+  isRequired    Boolean             @default(true)
+  questionOrder Int                 @default(0)
+  metadata      Json?
+  record        DatasetRecord       @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  answers       DatasetUserAnswer[]
+  createdAt     DateTime            @default(now())
+
+  @@index([recordId])
+  @@index([inputType])
+  @@map("dataset_questions")
+}
+
+model DatasetUserAnswer {
+  id          String           @id @default(cuid())
+  recordId    String
+  questionId  String?
+  answerKey   String?
+  answerText  String
+  answerJson  Json?
+  record      DatasetRecord    @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  question    DatasetQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  createdAt   DateTime         @default(now())
+
+  @@index([recordId])
+  @@index([questionId])
+  @@index([answerKey])
+  @@map("dataset_user_answers")
+}
+
+model DatasetRewrite {
+  id              String        @id @default(cuid())
+  recordId        String
+  rewriteType     String
+  rewrittenText   String
+  rewriteReason   String?
+  appliedLabels   Json?
+  record          DatasetRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdAt       DateTime      @default(now())
+
+  @@index([recordId])
+  @@index([rewriteType])
+  @@map("dataset_rewrites")
+}
+
+model DatasetScore {
+  id                            String        @id @default(cuid())
+  recordId                      String        @unique
+  genericnessScore              Float?
+  abstractionScore              Float?
+  specificityDeficitScore       Float?
+  evidenceDeficitScore          Float?
+  humanVoiceAbsenceScore        Float?
+  aiPatternScore                Float?
+  humanLanguageScore            Float?
+  clarityScore                  Float?
+  specificTaskScore             Float?
+  evidenceScore                 Float?
+  executionScore                Float?
+  customerValueScore            Float?
+  toneFitScore                  Float?
+  concisenessScore              Float?
+  riskConditionScore            Float?
+  officeHumanScore              Float?
+  sceneScore                    Float?
+  sensoryScore                  Float?
+  emotionalTextureScore         Float?
+  voiceIdentityScore            Float?
+  characterActionScore          Float?
+  conflictTensionScore          Float?
+  rhythmScore                   Float?
+  imageMetaphorScore            Float?
+  endingResonanceScore          Float?
+  literaryHumanScore            Float?
+  metadata                      Json?
+  record                        DatasetRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdAt                     DateTime      @default(now())
+  updatedAt                     DateTime      @updatedAt
+
+  @@map("dataset_scores")
+}
+
+model DatasetValidation {
+  id                         String        @id @default(cuid())
+  recordId                   String        @unique
+  meaningPreservationScore   Float?
+  unsupportedFactAdded       Boolean       @default(false)
+  overclaimAdded             Boolean       @default(false)
+  userInputReflectionScore   Float?
+  validationStatus           String        @default("PENDING")
+  metadata                   Json?
+  record                     DatasetRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdAt                  DateTime      @default(now())
+  updatedAt                  DateTime      @updatedAt
+
+  @@index([validationStatus])
+  @@map("dataset_validations")
+}
+
+model DatasetFailureCase {
+  id              String        @id @default(cuid())
+  recordId        String
+  failureType     String
+  description     String
+  riskLevel       String        @default("medium")
+  badRewriteText  String?
+  metadata        Json?
+  record          DatasetRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdAt       DateTime      @default(now())
+
+  @@index([recordId])
+  @@index([failureType])
+  @@map("dataset_failure_cases")
+}
+
+model DatasetSplit {
+  id        String        @id @default(cuid())
+  recordId  String        @unique
+  split     String
+  reason    String?
+  metadata  Json?
+  record    DatasetRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@index([split])
+  @@map("dataset_splits")
+}
+
+model ModelRun {
+  id           String   @id @default(cuid())
+  documentId   String?
+  sentenceId   String?
+  modelName    String
+  provider     String
+  inputContext Json?
+  outputJson   Json?
+  latencyMs    Int?
+  tokenUsage   Json?
+  status       String?
+  createdAt    DateTime @default(now())
+
+  @@index([documentId])
+  @@index([sentenceId])
+  @@map("model_runs")
+}
+
+model OrchestrationRun {
+  id                String   @id @default(cuid())
+  transformMode     String
+  documentType      String
+  targetTone        String?
+  datasetVersion    String
+  mode              String
+  inputText         String
+  userAnswers       Json?
+  ruleResult        Json?
+  retrievedContext  Json?
+  chatgptResult     Json?
+  geminiResult      Json?
+  consensusResult   Json?
+  finalRewrite      String?
+  finalAction       String
+  createdAt         DateTime @default(now())
+
+  @@index([transformMode])
+  @@index([documentType])
+  @@index([datasetVersion])
+  @@index([finalAction])
+  @@map("orchestration_runs")
+}
+
+model ConsensusLog {
+  id             String   @id @default(cuid())
+  sentenceId     String
+  chatgptResult  Json?
+  geminiResult   Json?
+  finalResult    Json?
+  conflictLevel  String?
+  confidence     Float?
+  finalAction    String?
+  createdAt      DateTime @default(now())
+
+  @@index([sentenceId])
+  @@map("consensus_logs")
+}
+
+model DictionaryEntry {
+  id              String   @id @default(cuid())
+  word            String
+  source          String
+  pos             String?
+  definition      String?
+  example         String?
+  difficultyLevel String?
+  isStandard      Boolean?
+  rawResponse     Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([word, source])
+  @@index([word])
+  @@index([source])
+  @@map("dictionary_entries")
+}
+
+model DictionaryCache {
+  id        String   @id @default(cuid())
+  query     String
+  source    String
+  response  Json
+  cacheKey  String   @unique
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([query])
+  @@index([source])
+  @@index([expiresAt])
+  @@map("dictionary_cache")
+}
+
+model HumanOriginLexicon {
+  id                   String   @id @default(cuid())
+  word                 String   @unique
+  category             String
+  aiPatternType        String?
+  humanizeStrategy     String
+  officeReplacements   Json
+  literaryReplacements Json
+  riskScore            Float    @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([category])
+  @@index([aiPatternType])
+  @@index([riskScore])
+  @@map("human_origin_lexicon")
+}
+
+model SentenceDictionaryReference {
+  id               String   @id @default(cuid())
+  sentenceId       String?
+  documentId       String?
+  sourceText       String
+  transformMode    String
+  tokens           Json
+  detectedWords    Json
+  replacementHints Json
+  riskSummary      Json
+  createdAt        DateTime @default(now())
+
+  @@index([sentenceId])
+  @@index([documentId])
+  @@index([transformMode])
+  @@map("sentence_dictionary_references")
+}
+
+model PoetryTechnique {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  nameKo      String
+  category    String
+  description String
+  promptRule  String
+  examples    Json
+  weight      Float    @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@index([isActive])
+  @@map("poetry_techniques")
+}
+
+model FictionTechnique {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  nameKo      String
+  category    String
+  description String
+  promptRule  String
+  examples    Json
+  weight      Float    @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@index([isActive])
+  @@map("fiction_techniques")
+}
+
+model GenreTechnique {
+  id            String   @id @default(cuid())
+  genreKey      String
+  transformMode String
+  techniqueKey  String
+  nameKo        String
+  category      String
+  description   String
+  promptRule    String
+  examples      Json
+  avoidRules    Json?
+  scoreWeights  Json?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([genreKey, techniqueKey])
+  @@index([genreKey])
+  @@index([transformMode])
+  @@index([category])
+  @@index([isActive])
+  @@map("genre_techniques")
+}
+
+model GenreFormatProfile {
+  id                 String   @id @default(cuid())
+  genreKey           String
+  transformMode      String
+  formatName         String
+  purpose            String
+  requiredStructures Json
+  requiredTechniques Json
+  avoidRules         Json
+  minLength          Int?
+  maxLength          Int?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([genreKey, transformMode])
+  @@index([genreKey])
+  @@index([transformMode])
+  @@index([isActive])
+  @@map("genre_format_profiles")
+}
+
+model GenreCompletionResult {
+  id                      String   @id @default(cuid())
+  documentId              String?
+  runId                   String?
+  genreKey                String
+  transformMode           String
+  sourceText              String
+  finalText               String
+  completionScore         Float
+  gateStatus              String
+  checklistJson           Json
+  missingRequirementsJson Json?
+  createdAt               DateTime @default(now())
+
+  @@index([documentId])
+  @@index([runId])
+  @@index([genreKey])
+  @@index([gateStatus])
+  @@map("genre_completion_results")
+}
+
+model TransformationLog {
+  id              String                 @id @default(cuid())
+  documentId      String?
+  sentenceId      String?
+  runId           String?
+  transformMode   String
+  genre           String?
+  originalText    String
+  firstRewrite    String?
+  secondRewrite   String?
+  finalText       String?
+  userAnswers     Json?
+  ruleResult      Json?
+  modelResult     Json?
+  validation      Json?
+  consensusResult Json?
+  userAction      String                 @default("GENERATED")
+  qualityGrade    String                 @default("C")
+  approvedForDataset Boolean             @default(false)
+  scores          TransformationScore?
+  errorNotes      ErrorNote[]
+  datasetCandidates DatasetImprovementQueue[]
+  createdAt       DateTime               @default(now())
+
+  @@index([documentId])
+  @@index([runId])
+  @@index([transformMode])
+  @@index([genre])
+  @@index([userAction])
+  @@index([qualityGrade])
+  @@map("transformation_logs")
+}
+
+model TransformationScore {
+  id                       String            @id @default(cuid())
+  logId                    String            @unique
+  aiDetectingBefore        Float?
+  aiDetectingAfter         Float?
+  humanOriginBefore        Float?
+  humanOriginAfter         Float?
+  genreCompletionScore     Float?
+  meaningPreservationScore Float?
+  rewriteQualityScore      Float?
+  clicheRiskScore          Float?
+  rawScores                Json?
+  log                      TransformationLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+  createdAt                DateTime          @default(now())
+
+  @@index([aiDetectingAfter])
+  @@index([humanOriginAfter])
+  @@index([genreCompletionScore])
+  @@map("transformation_scores")
+}
+
+model ErrorNote {
+  id             String            @id @default(cuid())
+  logId          String
+  errorType      String
+  errorGroup     String
+  severity       Float
+  detectedBy     String
+  explanation    String?
+  badText        String?
+  correctedText  String?
+  recommendedFix String?
+  status         String            @default("OPEN")
+  log            TransformationLog @relation(fields: [logId], references: [id], onDelete: Cascade)
+  createdAt      DateTime          @default(now())
+
+  @@index([logId])
+  @@index([errorType])
+  @@index([errorGroup])
+  @@index([status])
+  @@map("error_notes")
+}
+
+model DatasetImprovementQueue {
+  id                  String            @id @default(cuid())
+  sourceLogId         String
+  candidateType       String
+  genre               String?
+  transformMode       String?
+  originalText        String?
+  badRewrite          String?
+  goodRewrite         String?
+  labels              Json?
+  scores              Json?
+  reviewStatus        String            @default("PENDING")
+  approvedForTraining Boolean           @default(false)
+  qualityGrade        String            @default("C")
+  log                 TransformationLog @relation(fields: [sourceLogId], references: [id], onDelete: Cascade)
+  createdAt           DateTime          @default(now())
+
+  @@index([sourceLogId])
+  @@index([candidateType])
+  @@index([genre])
+  @@index([transformMode])
+  @@index([reviewStatus])
+  @@index([approvedForTraining])
+  @@map("dataset_improvement_queue")
+}
+
+model EngineUpdateHistory {
+  id               String   @id @default(cuid())
+  updateType       String
+  targetEngine     String
+  beforeVersion    String?
+  afterVersion     String?
+  sourceErrorCount Int?
+  summary          String?
+  metricsBefore    Json?
+  metricsAfter     Json?
+  createdAt        DateTime @default(now())
+
+  @@index([updateType])
+  @@index([targetEngine])
+  @@map("engine_update_history")
+}
+
+model BusinessIdea {
+  id                String                     @id @default(cuid())
+  title             String
+  oneLineSummary    String?
+  industry          String?
+  subIndustry       String?
+  targetCustomer    String?
+  problemStatement  String?
+  solutionStatement String?
+  transformMode     String                     @default("OFFICE")
+  sections          BusinessPlanSectionRecord[]
+  questions         BusinessPlanQuestion[]
+  assumptions       BusinessPlanAssumption[]
+  financialRows     FinancialProjectionRow[]
+  errorNotes        BusinessPlanErrorNote[]
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  @@index([industry])
+  @@index([subIndustry])
+  @@index([transformMode])
+  @@map("business_ideas")
+}
+
+model MarketDataSource {
+  id               String                 @id @default(cuid())
+  sourceName       String
+  sourceType       String
+  provider         String?
+  apiEndpoint      String?
+  licenseNote      String?
+  updateCycle      String?
+  reliabilityGrade String?
+  indicators       MarketIndicator[]
+  evidence         BusinessPlanEvidence[]
+  createdAt        DateTime               @default(now())
+
+  @@index([sourceType])
+  @@index([provider])
+  @@index([reliabilityGrade])
+  @@map("market_data_sources")
+}
+
+model MarketIndicator {
+  id            String                 @id @default(cuid())
+  sourceId      String
+  indicatorName String
+  industry      String?
+  region        String?
+  period        String?
+  value         Decimal?
+  unit          String?
+  rawPayload    Json?
+  source        MarketDataSource       @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  evidence      BusinessPlanEvidence[]
+  collectedAt   DateTime               @default(now())
+
+  @@index([sourceId])
+  @@index([indicatorName])
+  @@index([industry])
+  @@index([region])
+  @@index([period])
+  @@map("market_indicators")
+}
+
+model BusinessPlanSectionRecord {
+  id              String                 @id @default(cuid())
+  businessIdeaId  String
+  sectionType     String
+  title           String?
+  draftText       String?
+  finalText       String?
+  completionScore Float?
+  evidenceScore   Float?
+  riskScore       Float?
+  businessIdea    BusinessIdea           @relation(fields: [businessIdeaId], references: [id], onDelete: Cascade)
+  evidence        BusinessPlanEvidence[]
+  errorNotes      BusinessPlanErrorNote[]
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([businessIdeaId])
+  @@index([sectionType])
+  @@index([completionScore])
+  @@map("business_plan_sections")
+}
+
+model BusinessPlanEvidence {
+  id                String                     @id @default(cuid())
+  sectionId         String
+  claimText         String
+  evidenceType      String
+  sourceId          String?
+  indicatorId       String?
+  evidenceSummary   String?
+  confidenceScore   Float?
+  citationRequired  Boolean                    @default(true)
+  section           BusinessPlanSectionRecord  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  source            MarketDataSource?          @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  indicator         MarketIndicator?           @relation(fields: [indicatorId], references: [id], onDelete: SetNull)
+  createdAt         DateTime                   @default(now())
+
+  @@index([sectionId])
+  @@index([evidenceType])
+  @@index([sourceId])
+  @@index([indicatorId])
+  @@map("business_plan_evidence")
+}
+
+model BusinessPlanQuestion {
+  id             String       @id @default(cuid())
+  businessIdeaId String
+  sectionType    String
+  questionText   String
+  inputType      String
+  priority       Int          @default(1)
+  isRequired     Boolean      @default(true)
+  businessIdea   BusinessIdea @relation(fields: [businessIdeaId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+
+  @@index([businessIdeaId])
+  @@index([sectionType])
+  @@index([priority])
+  @@map("business_plan_questions")
+}
+
+model BusinessPlanAssumption {
+  id              String       @id @default(cuid())
+  businessIdeaId  String
+  assumptionType  String
+  assumptionName  String
+  assumptionValue Decimal?
+  unit            String?
+  basis           String?
+  confidenceScore Float?
+  businessIdea    BusinessIdea @relation(fields: [businessIdeaId], references: [id], onDelete: Cascade)
+  createdAt       DateTime     @default(now())
+
+  @@index([businessIdeaId])
+  @@index([assumptionType])
+  @@index([confidenceScore])
+  @@map("business_plan_assumptions")
+}
+
+model FinancialProjectionRow {
+  id              String       @id @default(cuid())
+  businessIdeaId  String
+  period          String
+  revenue         Decimal?
+  cogs            Decimal?
+  grossProfit     Decimal?
+  marketingCost   Decimal?
+  laborCost       Decimal?
+  operatingCost   Decimal?
+  operatingProfit Decimal?
+  cashBalance     Decimal?
+  assumptions     Json?
+  businessIdea    BusinessIdea @relation(fields: [businessIdeaId], references: [id], onDelete: Cascade)
+  createdAt       DateTime     @default(now())
+
+  @@index([businessIdeaId])
+  @@index([period])
+  @@map("financial_projection_rows")
+}
+
+model JudgeQuestion {
+  id                String   @id @default(cuid())
+  sectionType       String
+  industry          String?
+  questionText      String
+  questionIntent    String?
+  riskLevel         String?
+  goodAnswerPattern String?
+  badAnswerPattern  String?
+  createdAt         DateTime @default(now())
+
+  @@index([sectionType])
+  @@index([industry])
+  @@index([riskLevel])
+  @@map("judge_questions")
+}
+
+model BusinessPlanErrorNote {
+  id                   String                     @id @default(cuid())
+  businessIdeaId        String
+  sectionId             String?
+  errorType             String
+  severity              Float?
+  badText               String?
+  correctedDirection    String?
+  recommendedQuestion   String?
+  status                String                     @default("OPEN")
+  businessIdea          BusinessIdea               @relation(fields: [businessIdeaId], references: [id], onDelete: Cascade)
+  section               BusinessPlanSectionRecord? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  createdAt             DateTime                   @default(now())
+
+  @@index([businessIdeaId])
+  @@index([sectionId])
+  @@index([errorType])
+  @@index([status])
+  @@map("business_plan_error_notes")
+}
